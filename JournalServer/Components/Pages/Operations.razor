@@ -1,0 +1,100 @@
+@page "/"
+@inject IDataService data
+@inject NavigationManager navigate
+@rendermode InteractiveServer
+@attribute [Authorize]
+
+<PageTitle>Журнал</PageTitle>
+
+<h1>Журнал операций</h1>
+
+<div class="container">
+    @if (operations is null)
+    {
+        <div>Загрузка...</div>
+    }
+    else
+    {
+        <div class="btn-group m-2">
+            <button class="btn btn-primary" @onclick="AddOperation">Новая операция</button>
+        </div>
+        @if (error != null)
+        {
+            <p class="text-danger m-2">@error</p>
+        }
+        <div class="table-responsive">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Дата</th>
+                        <th>Вид</th>
+                        <th>Счёт</th>
+                        <th>Описание</th>
+                        <th>Сумма</th>
+                        <th>Статус</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var operation in operations)
+                    {
+                        <tr>
+                            <td>@operation.Date.ToString("dd.MM.yyyy")</td>
+                            <td>@operation.TypeName</td>
+                            <td>
+                                @operation.Account?.Label
+                                @if (operation.ToAccount != null)
+                                {
+                                    <div>→ @operation.ToAccount.Label</div>
+                                }
+                            </td>
+                            <td>@operation.Description</td>
+                            <td>@operation.Amount.ToString("N2") ₽</td>
+                            <td>@operation.StatusName</td>
+                            <td>
+                                @if (operation.CanEdit)
+                                {
+                                    <a class="btn btn-primary" href="operations/@operation.Id">Изменить</a>
+                                }
+                                @if (operation.CanDelete)
+                                {
+                                    <button class="btn btn-primary" @onclick="async () => await DeleteOperation(operation.Id)">Удалить</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    IEnumerable<Operation>? operations;
+    string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        operations = await data.GetOperationsAsync();
+    }
+
+    void AddOperation()
+    {
+        navigate.NavigateTo("/operations/add");
+    }
+
+    async Task DeleteOperation(int id)
+    {
+        try
+        {
+            await data.DeleteOperationAsync(id);
+            error = null;
+        }
+        catch (Exception e)
+        {
+            error = e.Message;
+        }
+        operations = await data.GetOperationsAsync();
+    }
+}

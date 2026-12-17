@@ -1,0 +1,110 @@
+@page "/reports"
+@inject IDataService data
+@rendermode InteractiveServer
+@attribute [Authorize]
+
+<PageTitle>Отчёт</PageTitle>
+
+<h1>Финансовый отчёт</h1>
+
+<div class="container">
+    @if (departments is null || rows is null)
+    {
+        <div>Загрузка...</div>
+    }
+    else
+    {
+        <div class="row mb-3">
+            <div class="col-md">
+                <label>С</label>
+                <input type="date" class="form-control" @bind="startDate" />
+            </div>
+            <div class="col-md">
+                <label>По</label>
+                <input type="date" class="form-control" @bind="endDate" />
+            </div>
+            <div class="col-md">
+                <label>Отдел</label>
+                <select class="form-control" @bind="departmentId">
+                    <option value="0">Все отделы</option>
+                    @foreach (var department in departments)
+                    {
+                        <option value="@department.Id">@department.Name</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <div class="btn-group mb-3">
+            <button class="btn btn-primary" @onclick="ShowReport">Показать</button>
+        </div>
+        @if (error != null)
+        {
+            <p class="text-danger">@error</p>
+        }
+        <div class="table-responsive">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Счёт</th>
+                        <th>На начало</th>
+                        <th>Доходы</th>
+                        <th>Расходы</th>
+                        <th>Получено</th>
+                        <th>Переведено</th>
+                        <th>На конец</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        <tr>
+                            <td>@row.Name</td>
+                            <td>@row.Start.ToString("N2")</td>
+                            <td>@row.Income.ToString("N2")</td>
+                            <td>@row.Expense.ToString("N2")</td>
+                            <td>@row.Received.ToString("N2")</td>
+                            <td>@row.Sent.ToString("N2")</td>
+                            <td>@row.End.ToString("N2")</td>
+                        </tr>
+                    }
+                    <tr>
+                        <th>Итого</th>
+                        <th>@rows.Sum(r => r.Start).ToString("N2")</th>
+                        <th>@rows.Sum(r => r.Income).ToString("N2")</th>
+                        <th>@rows.Sum(r => r.Expense).ToString("N2")</th>
+                        <th>@rows.Sum(r => r.Received).ToString("N2")</th>
+                        <th>@rows.Sum(r => r.Sent).ToString("N2")</th>
+                        <th>@rows.Sum(r => r.End).ToString("N2")</th>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    IEnumerable<Department>? departments;
+    IEnumerable<ReportRow>? rows;
+    DateTime startDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    DateTime endDate = DateTime.Today;
+    int departmentId = 0;
+    string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        departments = await data.GetDepartmentsAsync();
+        rows = await data.GetReportAsync(startDate, endDate, departmentId);
+    }
+
+    async Task ShowReport()
+    {
+        if (startDate > endDate)
+        {
+            error = "Дата начала должна быть раньше даты окончания.";
+            return;
+        }
+        error = null;
+        rows = await data.GetReportAsync(startDate, endDate, departmentId);
+    }
+}

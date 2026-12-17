@@ -1,0 +1,75 @@
+@page "/accounts"
+@inject IDataService data
+@inject NavigationManager navigate
+@rendermode InteractiveServer
+@attribute [Authorize]
+
+<PageTitle>Счета</PageTitle>
+
+<h1>Счета</h1>
+
+<div class="container">
+    @if (accounts is null)
+    {
+        <div>Загрузка...</div>
+    }
+    else
+    {
+        <div class="btn-group m-2">
+            <button class="btn btn-primary" @onclick="AddAccount">Новый счёт</button>
+        </div>
+        @if (error != null)
+        {
+            <p class="text-danger m-2">@error</p>
+        }
+        <div class="card-group">
+            @foreach (var account in accounts)
+            {
+                <div class="card">
+                    <div class="card-header">
+                        @account.Name
+                    </div>
+                    <div class="card-body">
+                        <p>Отдел: @account.Department?.Name</p>
+                        <p>Начальный остаток: @account.StartBalance.ToString("N2") ₽</p>
+                        <p>Сейчас на счёте: @account.Balance.ToString("N2") ₽</p>
+                    </div>
+                    <div class="card-footer">
+                        <a class="btn btn-primary" href="accounts/@account.Id">Изменить</a>
+                        <button class="btn btn-primary" @onclick="async () => await DeleteAccount(account.Id)">Удалить</button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    IEnumerable<BankAccount>? accounts;
+    string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        accounts = await data.GetAccountsAsync();
+    }
+
+    void AddAccount()
+    {
+        navigate.NavigateTo("/accounts/add");
+    }
+
+    async Task DeleteAccount(int id)
+    {
+        try
+        {
+            await data.DeleteAccountAsync(id);
+            error = null;
+        }
+        catch (Exception e)
+        {
+            error = e.Message;
+        }
+        accounts = await data.GetAccountsAsync();
+    }
+}

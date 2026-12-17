@@ -1,0 +1,110 @@
+@page "/transfers"
+@inject IDataService data
+@inject AuthenticationStateProvider auth
+@rendermode InteractiveServer
+@attribute [Authorize]
+
+<PageTitle>Переводы</PageTitle>
+
+<h1>Переводы между отделами</h1>
+
+<div class="container">
+    @if (transfers is null)
+    {
+        <div>Загрузка...</div>
+    }
+    else
+    {
+        <p class="m-2">Деньги переходят на другой счёт только после согласования перевода.</p>
+        @if (error != null)
+        {
+            <p class="text-danger m-2">@error</p>
+        }
+        <div class="table-responsive">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Дата</th>
+                        <th>Откуда</th>
+                        <th>Куда</th>
+                        <th>Описание</th>
+                        <th>Сумма</th>
+                        <th>Решение</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var transfer in transfers)
+                    {
+                        <tr>
+                            <td>@transfer.Date.ToString("dd.MM.yyyy")</td>
+                            <td>@transfer.Account?.Label</td>
+                            <td>@transfer.ToAccount?.Label</td>
+                            <td>@transfer.Description</td>
+                            <td>@transfer.Amount.ToString("N2") ₽</td>
+                            <td>
+                                @if (transfer.Status == OperationStatus.Waiting)
+                                {
+                                    <button class="btn btn-primary" @onclick="async () => await Approve(transfer.Id)">Согласовать</button>
+                                    <button class="btn btn-primary" @onclick="async () => await Reject(transfer.Id)">Отклонить</button>
+                                }
+                                else
+                                {
+                                    @transfer.StatusName
+                                    <div>@transfer.ApprovedBy</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    IEnumerable<Operation>? transfers;
+    string? error;
+    string user = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        var state = await auth.GetAuthenticationStateAsync();
+        user = state.User.Identity?.Name ?? "";
+        await LoadTransfers();
+    }
+
+    async Task LoadTransfers()
+    {
+        var all = await data.GetOperationsAsync();
+        transfers = all.Where(o => o.Type == OperationType.Transfer).ToList();
+    }
+
+    async Task Approve(int id)
+    {
+        try
+        {
+            await data.ApproveAsync(id, user);
+            error = null;
+        }
+        catch (Exception e)
+        {
+            error = e.Message;
+        }
+        await LoadTransfers();
+    }
+
+    async Task Reject(int id)
+    {
+        try
+        {
+            await data.RejectAsync(id, user);
+            error = null;
+        }
+        catch (Exception e)
+        {
+            error = e.Message;
+        }
+        await LoadTransfers();
+    }
+}

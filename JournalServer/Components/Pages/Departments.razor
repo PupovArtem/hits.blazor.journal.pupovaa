@@ -1,0 +1,83 @@
+@page "/departments"
+@inject IDataService data
+@inject NavigationManager navigate
+@rendermode InteractiveServer
+@attribute [Authorize]
+
+<PageTitle>Отделы</PageTitle>
+
+<h1>Отделы</h1>
+
+<div class="container">
+    @if (departments is null || accounts is null)
+    {
+        <div>Загрузка...</div>
+    }
+    else
+    {
+        <div class="btn-group m-2">
+            <button class="btn btn-primary" @onclick="AddDepartment">Новый отдел</button>
+        </div>
+        @if (error != null)
+        {
+            <p class="text-danger m-2">@error</p>
+        }
+        <div class="card-group">
+            @foreach (var department in departments)
+            {
+                var departmentAccounts = accounts.Where(a => a.DepartmentId == department.Id).ToList();
+                <div class="card">
+                    <div class="card-header">
+                        @department.Name
+                    </div>
+                    <div class="card-body">
+                        <p>Ответственный: @department.Manager</p>
+                        <p>Счетов: @departmentAccounts.Count</p>
+                        <p>Всего денег: @departmentAccounts.Sum(a => a.Balance).ToString("N2") ₽</p>
+                    </div>
+                    <div class="card-footer">
+                        <a class="btn btn-primary" href="departments/@department.Id">Изменить</a>
+                        <button class="btn btn-primary" @onclick="async () => await DeleteDepartment(department.Id)">Удалить</button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    IEnumerable<Department>? departments;
+    IEnumerable<BankAccount>? accounts;
+    string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        await LoadData();
+    }
+
+    async Task LoadData()
+    {
+        departments = await data.GetDepartmentsAsync();
+        accounts = await data.GetAccountsAsync();
+    }
+
+    void AddDepartment()
+    {
+        navigate.NavigateTo("/departments/add");
+    }
+
+    async Task DeleteDepartment(int id)
+    {
+        try
+        {
+            await data.DeleteDepartmentAsync(id);
+            error = null;
+        }
+        catch (Exception e)
+        {
+            error = e.Message;
+        }
+        await LoadData();
+    }
+}

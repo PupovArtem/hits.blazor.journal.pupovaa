@@ -1,0 +1,121 @@
+@page "/operations/add"
+@page "/operations/{Id:int}"
+
+@inject IDataService data
+@inject NavigationManager navigate
+@inject AuthenticationStateProvider auth
+@attribute [Authorize]
+
+<PageTitle>Операция</PageTitle>
+
+@if (Operation is not null)
+{
+    <EditForm Model="Operation" FormName="OperationForm" OnValidSubmit="ValidSubmit">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <h2>Операция</h2>
+        <InputNumber @bind-Value="Operation.Id" hidden />
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Вид</label>
+            <InputSelect @bind-Value="Operation.Type" Class="form-control">
+                <option value="@OperationType.Income">Доход</option>
+                <option value="@OperationType.Expense">Расход</option>
+                <option value="@OperationType.Transfer">Перевод другому отделу</option>
+            </InputSelect>
+        </div>
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Дата</label>
+            <InputDate @bind-Value="Operation.Date" Class="form-control" />
+        </div>
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Счёт</label>
+            <InputSelect @bind-Value="Operation.AccountId" Class="form-control">
+                <option value="0">Выберите счёт</option>
+                @foreach (var account in accounts)
+                {
+                    <option value="@account.Id">@account.Label</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => Operation.AccountId" />
+        </div>
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Счёт получателя</label>
+            <InputSelect @bind-Value="Operation.ToAccountId" Class="form-control">
+                <option value="">Только для перевода</option>
+                @foreach (var account in accounts)
+                {
+                    <option value="@account.Id">@account.Label</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Сумма</label>
+            <InputNumber @bind-Value="Operation.Amount" Class="form-control" />
+            <ValidationMessage For="() => Operation.Amount" />
+        </div>
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Описание</label>
+            <InputText @bind-Value="Operation.Description" Class="form-control" />
+            <ValidationMessage For="() => Operation.Description" />
+        </div>
+        @if (error != null)
+        {
+            <p class="text-danger m-2">@error</p>
+        }
+        <div class="btn-group">
+            <button class="btn btn-primary m-2" type="submit">Сохранить</button>
+            <a class="btn btn-primary m-2" href="/">Отмена</a>
+        </div>
+    </EditForm>
+}
+
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm]
+    Operation? Operation { get; set; }
+
+    List<BankAccount> accounts = new();
+    string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        accounts = (await data.GetAccountsAsync()).ToList();
+        if (Operation == null)
+        {
+            Operation = new();
+            if (Id != 0)
+            {
+                var src = await data.GetOperationAsync(Id);
+                Operation.Id = src.Id;
+                Operation.Type = src.Type;
+                Operation.Date = src.Date;
+                Operation.AccountId = src.AccountId;
+                Operation.ToAccountId = src.ToAccountId;
+                Operation.Amount = src.Amount;
+                Operation.Description = src.Description;
+            }
+        }
+    }
+
+    async Task ValidSubmit()
+    {
+        var state = await auth.GetAuthenticationStateAsync();
+        string user = state.User.Identity?.Name ?? "";
+
+        try
+        {
+            await data.SaveOperationAsync(Operation!, user);
+        }
+        catch (Exception e)
+        {
+            error = e.Message;
+            return;
+        }
+        navigate.NavigateTo("/");
+    }
+}

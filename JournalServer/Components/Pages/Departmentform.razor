@@ -1,0 +1,63 @@
+@page "/departments/add"
+@page "/departments/{Id:int}"
+
+@inject IDataService data
+@inject NavigationManager navigate
+@attribute [Authorize]
+
+<PageTitle>Отдел</PageTitle>
+
+@if (Department is not null)
+{
+    <EditForm Model="Department" FormName="DepartmentForm" OnValidSubmit="ValidSubmit">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <h2>Отдел</h2>
+        <InputNumber @bind-Value="Department.Id" hidden />
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Название</label>
+            <InputText @bind-Value="Department.Name" Class="form-control" />
+            <ValidationMessage For="() => Department.Name" />
+        </div>
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Ответственный</label>
+            <InputText @bind-Value="Department.Manager" Class="form-control" />
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-primary m-2" type="submit">Сохранить</button>
+            <a class="btn btn-primary m-2" href="/departments">Отмена</a>
+        </div>
+    </EditForm>
+}
+
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm]
+    Department? Department { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        if (Department == null)
+        {
+            Department = new();
+            if (Id != 0)
+            {
+                var src = await data.GetDepartmentAsync(Id);
+                Department.Id = src.Id;
+                Department.Name = src.Name;
+                Department.Manager = src.Manager;
+            }
+        }
+    }
+
+    async Task ValidSubmit()
+    {
+        await data.SaveDepartmentAsync(Department!);
+        navigate.NavigateTo("/departments");
+    }
+}

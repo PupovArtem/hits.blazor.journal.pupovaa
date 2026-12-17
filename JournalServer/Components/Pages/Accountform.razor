@@ -1,0 +1,79 @@
+@page "/accounts/add"
+@page "/accounts/{Id:int}"
+
+@inject IDataService data
+@inject NavigationManager navigate
+@attribute [Authorize]
+
+<PageTitle>Счёт</PageTitle>
+
+@if (BankAccount is not null)
+{
+    <EditForm Model="BankAccount" FormName="AccountForm" OnValidSubmit="ValidSubmit">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <h2>Счёт</h2>
+        <InputNumber @bind-Value="BankAccount.Id" hidden />
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Название</label>
+            <InputText @bind-Value="BankAccount.Name" Class="form-control" />
+            <ValidationMessage For="() => BankAccount.Name" />
+        </div>
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Отдел</label>
+            <InputSelect @bind-Value="BankAccount.DepartmentId" Class="form-control">
+                <option value="0">Выберите отдел</option>
+                @foreach (var department in departments)
+                {
+                    <option value="@department.Id">@department.Name</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => BankAccount.DepartmentId" />
+        </div>
+        <div class="form-group d-flex justify-content-between m-2">
+            <label class="col-form-label col-3">Начальный остаток</label>
+            <InputNumber @bind-Value="BankAccount.StartBalance" Class="form-control" />
+            <ValidationMessage For="() => BankAccount.StartBalance" />
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-primary m-2" type="submit">Сохранить</button>
+            <a class="btn btn-primary m-2" href="/accounts">Отмена</a>
+        </div>
+    </EditForm>
+}
+
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromForm]
+    BankAccount? BankAccount { get; set; }
+
+    List<Department> departments = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        departments = (await data.GetDepartmentsAsync()).ToList();
+        if (BankAccount == null)
+        {
+            BankAccount = new();
+            if (Id != 0)
+            {
+                var src = await data.GetAccountAsync(Id);
+                BankAccount.Id = src.Id;
+                BankAccount.Name = src.Name;
+                BankAccount.DepartmentId = src.DepartmentId;
+                BankAccount.StartBalance = src.StartBalance;
+            }
+        }
+    }
+
+    async Task ValidSubmit()
+    {
+        await data.SaveAccountAsync(BankAccount!);
+        navigate.NavigateTo("/accounts");
+    }
+}
